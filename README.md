@@ -1,87 +1,238 @@
-<img src="docs/assets/icon.svg" alt="" width="96" align="right">
+<div align="center">
+
+<img src="docs/assets/icon.svg" alt="dev-workflow icon: a shield with a check mark beside a git branch" width="120">
 
 # claude-setup
 
-[![CI](https://github.com/MuhammadAbdullah95/claude-setup/actions/workflows/ci.yml/badge.svg)](https://github.com/MuhammadAbdullah95/claude-setup/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+**Build real software with Claude Code, fast and responsibly.**
 
-**A Claude Code setup for building real software with AI, responsibly.** Plans approved before code, small reviewed steps, two reviewer agents on every change, and guardrails enforced by hooks and permission rules wherever they can be.
+Plans approved before code · two reviewer agents on every change · guardrails as code
 
-It comes from daily use on a production project with money, tax and multi-tenant data, made stack-neutral so it fits any new project.
+[![CI](https://github.com/MuhammadAbdullah95/claude-setup/actions/workflows/ci.yml/badge.svg)](https://github.com/MuhammadAbdullah95/claude-setup/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/MuhammadAbdullah95/claude-setup?color=34d399&label=release)](https://github.com/MuhammadAbdullah95/claude-setup/releases) [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-6366f1)](https://code.claude.com/docs/en/plugins) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![PRs welcome](https://img.shields.io/badge/PRs-welcome-34d399.svg)](CONTRIBUTING.md)
 
-![The starter-kit guardrails blocking non-English text, a vague commit message, a secret file and a registry token, then accepting a proper commit. Real output from a test repository.](docs/assets/demo.gif)
+[Quick start](#-quick-start) · [What you get](#-what-you-get) · [How it works](#-how-it-works) · [Example](#-see-it-on-a-project) · [Philosophy](PHILOSOPHY.md) · [Security](SECURITY.md)
+
+<br>
+
+<img src="docs/assets/demo.gif" alt="The starter-kit guardrails blocking non-English text, a vague commit message, a secret file and a registry token, then accepting a proper commit." width="820">
 
 <sub>Real output, recorded from a test repository set up with the starter kit.</sub>
 
-## What you get
+</div>
 
-| Part | What it does |
+---
+
+## 💡 Why
+
+AI writes code fast. Without rules, it also writes the wrong thing fast: code for a misunderstood requirement, a secret in a commit, a money bug nobody reviewed.
+
+This setup comes from daily use on a production platform with money, tax and multi-tenant data. It is stack-neutral, so it fits any new project.
+
+| Without it | With it |
 |---|---|
-| `domain-reviewer` agent | Reviews each change against *your* project's rules (`AGENTS.md`, `REVIEW.md`, `.claude/rules/`): money, statuses, tenant walls, approvals, scope |
-| `security-reviewer` agent | OWASP-based review: access control, IDOR, input, secrets, personal data, webhooks, files, CI |
-| `new-project` skill | Sets up a repository with the starter kit below, asking a few questions and never overwriting a file |
-| `plan-milestone` skill | Writes a milestone task list for approval: small tasks, waves that run in parallel, open questions with recommendations |
-| `ship-task` skill | Takes one task from branch to merged pull request, with both reviewers before the pull request |
-| `record-decision` skill | Logs a decision the moment it is made and updates every document it touches |
-| Format hook | Formats each edited file with Prettier, Ruff or gofmt, whichever the project has |
-| Type-check hook | Runs the project's `check-types` script before Claude finishes, and sends errors back once |
+| The agent starts coding from a one-line request | A task list is approved first; open questions go to the owner with a recommendation |
+| One huge change, skimmed and approved | One task, one branch, one pull request that is actually read |
+| "Please don't commit secrets" | A git hook refuses the commit |
+| Review happens when a person finds time | Two reviewer agents check every change before any person does |
+| "Why does it round that way?" | A dated line in the decision log answers it |
 
-**Starter kit** (copied by `new-project`): `AGENTS.md` with a phase gate and domain invariants, `CLAUDE.md`, `REVIEW.md`, `.claude/settings.json` with deny and ask rules, git hooks (English-only text, commit format, no secret files), test rules, and a decision log.
+## 🚀 Quick start
 
-## How the workflow fits together
-
-```mermaid
-flowchart LR
-    A[new-project] --> B[Discovery:<br/>rules into AGENTS.md]
-    B --> C[plan-milestone]
-    C --> D{Owner approves<br/>task list}
-    D --> E[ship-task:<br/>branch + tests]
-    E --> F[domain-reviewer +<br/>security-reviewer]
-    F -->|findings| E
-    F --> G[Pull request + CI]
-    G --> H[Merge, tell owner]
-    H --> E
-    C -.questions.-> I[record-decision]
-```
-
-## Quick start
-
-```
+```text
 /plugin marketplace add MuhammadAbdullah95/claude-setup
 /plugin install dev-workflow@claude-setup
 ```
 
 Then, in a new or empty repository, ask Claude: **"set up this project"** (or run `/dev-workflow:new-project`).
 
-Two one-time steps per project:
+<details>
+<summary><b>Two one-time steps per project</b> (click to open)</summary>
 
+<br>
+
+```bash
+# Turn on the git hooks (commit format, English-only text, no secret files)
+git config core.hooksPath .githooks
+
+# Trust this project for the format and type-check hooks
+mkdir -p ~/.claude/dev-workflow && pwd -P >> ~/.claude/dev-workflow/trusted-projects
 ```
-git config core.hooksPath .githooks                                      # turn on the git hooks
-mkdir -p ~/.claude/dev-workflow && pwd -P >> ~/.claude/dev-workflow/trusted-projects   # turn on the format and type-check hooks
+
+The second step matters: those hooks run tools from the project itself (`node_modules`, `.venv`, `package.json` scripts), so they stay off until you trust it. The list lives outside every repository, so a repository you clone can never trust itself.
+
+</details>
+
+> [!IMPORTANT]
+> The guardrails lower risk; they are not a sandbox. For real enforcement, also turn on Claude Code's sandbox and a server-side secret scan. [SECURITY.md](SECURITY.md) lists exactly what is and is not covered.
+
+## 📦 What you get
+
+### Agents
+
+<details>
+<summary><b>🧭 domain-reviewer</b>: checks each change against <i>your</i> project's rules</summary>
+
+<br>
+
+Reads `AGENTS.md`, `REVIEW.md`, the matching `.claude/rules/` and the approved task list, then reviews the diff for:
+
+- **Scope:** nothing outside the approved task
+- **Money:** exact minor units, balanced ledger entries, reversals instead of edits, no double settlement
+- **Statuses:** only allowed transitions, append-only history
+- **Tenant walls:** every query scoped, a cross-tenant test for every endpoint
+- **Approvals, idempotency, module boundaries, settings instead of constants, recorded decisions**
+
+Each finding comes with the file and line, the rule it breaks (quoted), a failing scenario, and the fix.
+
+</details>
+
+<details>
+<summary><b>🛡️ security-reviewer</b>: an OWASP-based review of every change</summary>
+
+<br>
+
+Access control and IDOR, token checks, input validation, injection, personal data in logs, webhook signatures and SSRF, file uploads, secrets, dependency pinning, CI permissions, and unbounded input. Every finding is marked **blocker** or **should fix**, with an attack scenario.
+
+Both reviewers are **read-only**: no shell, no edits.
+
+</details>
+
+### Skills
+
+| Skill | What it does |
+|---|---|
+| `new-project` | Sets up a repository with the starter kit, asking a few questions and never overwriting a file |
+| `plan-milestone` | Writes a milestone task list for approval: small tasks, waves that run in parallel, questions with recommendations |
+| `ship-task` | Takes one task from branch to merged pull request, with both reviewers before the pull request |
+| `record-decision` | Logs a decision the moment it is made and updates every document it touches |
+
+### Hooks
+
+| Hook | What it does |
+|---|---|
+| Format | Formats each edited file with Prettier, Ruff or gofmt, whichever the project has |
+| Type check | Runs the project's `check-types` script before Claude finishes, and sends errors back once |
+
+<details>
+<summary><b>📁 The starter kit</b>: the files <code>new-project</code> adds to your repository</summary>
+
+<br>
+
+```text
+your-project/
+├── AGENTS.md                  # phase gate, domain invariants, working rules (the source of truth)
+├── CLAUDE.md                  # imports AGENTS.md, plus Claude Code notes
+├── REVIEW.md                  # blocker and should-fix checklist
+├── .claude/
+│   ├── settings.json          # deny and ask rules, the language hook, the pinned plugin
+│   └── rules/tests.md         # loads only when test files change
+├── .githooks/                 # pre-commit and commit-msg, run by guardrails.py
+├── docs/
+│   ├── 00-decision-log.md     # every decision, dated
+│   └── milestones/            # approved task lists
+├── .env.example
+└── .gitignore
 ```
 
-The second line matters: those hooks run tools from the project itself, so they stay off until you trust it. Only trust projects whose code you trust.
+</details>
 
-**The guardrails lower risk; they are not a sandbox.** For real enforcement, also turn on Claude Code's sandbox and a server-side secret scan. [SECURITY.md](SECURITY.md) lists what is and is not covered.
+## 🔄 How it works
 
-## See it on a project
+```mermaid
+flowchart LR
+    A([new-project]) --> B[Discovery:<br/>rules into AGENTS.md]
+    B --> C[plan-milestone]
+    C --> D{Owner approves<br/>task list}
+    D --> E[ship-task:<br/>branch + tests]
+    E --> F[domain-reviewer +<br/>security-reviewer]
+    F -->|findings| E
+    F --> G[Pull request + CI]
+    G --> H([Merge, tell owner])
+    H --> E
+    C -.questions.-> I[record-decision]
 
-[`examples/bookstore/`](examples/bookstore/) is a made-up online bookstore after one milestone: a filled `AGENTS.md`, path rules for money and migrations, a project skill, an approved task list, and [what the two reviewers found on one task](examples/bookstore/reviews/M1-3-review.md).
+    classDef gate fill:#34d399,stroke:#059669,color:#06281c
+    classDef review fill:#6366f1,stroke:#4338ca,color:#ffffff
+    class D gate
+    class F review
+```
 
-## Why it works this way
+## 🧪 See it on a project
 
-Read [PHILOSOPHY.md](PHILOSOPHY.md): plan before code, small steps, rules written once, two reviewers before any human, guardrails as code, decisions recorded, evidence over claims, and the human stays the owner.
+[`examples/bookstore/`](examples/bookstore/) is a made-up online bookstore after one milestone: a filled `AGENTS.md`, path rules for money and migrations, a project skill, and an approved task list.
 
-## Requirements
+<details>
+<summary><b>What the two reviewers found on one task</b> (6 findings, all fixed before any human review)</summary>
+
+<br>
+
+| Reviewer | Finding | Severity |
+|---|---|---|
+| domain | Stock reserved in one transaction and the order inserted in another | blocker |
+| domain | Rounding per line, against the decision to round once on the total | blocker |
+| domain | Price-setting version not stored, so the total cannot be recomputed | should fix |
+| security | `shopId` taken from the request body without an ownership check (IDOR) | blocker |
+| security | No limit on cart lines (unbounded input) | should fix |
+| security | Idempotency key not scoped to the endpoint | should fix |
+
+Full report: [`examples/bookstore/reviews/M1-3-review.md`](examples/bookstore/reviews/M1-3-review.md)
+
+</details>
+
+## ❓ FAQ
+
+<details>
+<summary><b>Does it work with my stack?</b></summary>
+
+<br>
+
+Yes. The agents and skills are stack-neutral. The hooks look for Prettier, Ruff, gofmt and a `check-types` script, and quietly do nothing when they are missing. Stack-specific recipes (adding an endpoint, a migration) go in your project's own `.claude/skills/`; the bookstore example shows how.
+
+</details>
+
+<details>
+<summary><b>Do I have to keep files in English?</b></summary>
+
+<br>
+
+No. The English-only check is on by default, because mixed-language repositories are hard to maintain. Set `ENGLISH_ONLY = False` in `.githooks/guardrails.py` to turn it off; the secret-file and commit-format checks stay on.
+
+</details>
+
+<details>
+<summary><b>Will the agent merge pull requests by itself?</b></summary>
+
+<br>
+
+Only if your `AGENTS.md` says so. `new-project` asks who merges: the agent after both reviewers and CI pass, or a person.
+
+</details>
+
+<details>
+<summary><b>Is it safe to install from a public repository?</b></summary>
+
+<br>
+
+The starter kit pins this marketplace to a release tag, and `SECURITY.md` shows how to pin an exact commit instead. The hooks never run project code in a project you have not trusted. Read the hook scripts before you trust them: they are short.
+
+</details>
+
+## 📋 Requirements
 
 - Claude Code 2.1.324 or later (needed for the pinned marketplace in the starter kit)
-- `python3` (git hooks and hook helpers use only the standard library)
+- `python3` (the git hooks and hook helpers use only the standard library)
 - `git`
 
-## Contributing and security
+## 🤝 Contributing
 
 Issues and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately: [SECURITY.md](SECURITY.md).
 
-## License
+<div align="center">
 
-[MIT](LICENSE) © 2026 Muhammad Abdullah
+<br>
+
+**[⭐ Star this repository](https://github.com/MuhammadAbdullah95/claude-setup)** if it helps you ship with AI responsibly.
+
+[MIT](LICENSE) © 2026 [Muhammad Abdullah](https://github.com/MuhammadAbdullah95)
+
+</div>

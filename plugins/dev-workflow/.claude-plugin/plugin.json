@@ -1,0 +1,20 @@
+{
+  "name": "dev-workflow",
+  "displayName": "Dev Workflow",
+  "version": "0.2.0",
+  "description": "One task, one branch, one pull request: reviewer agents, decision log, milestone planning, format and type-check hooks, and a starter kit for new projects.",
+  "author": {
+    "name": "Muhammad Abdullah"
+  },
+  "keywords": [
+    "workflow",
+    "code-review",
+    "security",
+    "guardrails",
+    "starter-kit",
+    "responsible-ai"
+  ],
+  "homepage": "https://github.com/MuhammadAbdullah95/claude-setup",
+  "repository": "https://github.com/MuhammadAbdullah95/claude-setup",
+  "license": "MIT"
+}

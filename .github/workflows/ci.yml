@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Validate, lint and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Validate the plugin and the marketplace
+        # Install scripts stay on: the package downloads its native binary in
+        # its install script, and `claude plugin validate` fails without it
+        # (checked with --ignore-scripts). The version is exact, the job has
+        # read-only permissions and no secrets.
+        run: |
+          npm install --global @anthropic-ai/claude-code@2.1.341
+          claude plugin validate .
+          claude plugin validate plugins/dev-workflow
+
+      - name: Lint the shell scripts
+        run: |
+          shellcheck --external-sources --source-path=SCRIPTDIR plugins/dev-workflow/hooks/*.sh \
+            plugins/dev-workflow/skills/new-project/template/.githooks/pre-commit \
+            plugins/dev-workflow/skills/new-project/template/.githooks/commit-msg
+
+      - name: Check the JSON files
+        run: |
+          find . -name '*.json' -not -path './.git/*' -print0 \
+            | xargs -0 -n1 python3 -c 'import json, sys; json.load(open(sys.argv[1]))'
+
+      - name: Run the tests
+        run: python3 -I -m unittest discover -s tests -v

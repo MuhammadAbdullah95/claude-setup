@@ -1,0 +1,14 @@
+{
+  "name": "claude-setup",
+  "owner": { "name": "Muhammad Abdullah" },
+  "metadata": {
+    "description": "Reusable Claude Code setup: reviewer agents, workflow skills, hooks and a new-project starter kit."
+  },
+  "plugins": [
+    {
+      "name": "dev-workflow",
+      "source": "./plugins/dev-workflow",
+      "description": "Reviewer agents, workflow skills, format and type-check hooks, and the new-project starter kit."
+    }
+  ]
+}

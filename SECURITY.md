@@ -26,6 +26,13 @@ Be clear about the limits, so you add the right outer layers:
 | Git hooks | Secret file **names**, English-only text, commit format | A key pasted inside a source file; machines where `core.hooksPath` was never set; `--no-verify` typed by a person | A content scanner: GitHub push protection or gitleaks in CI |
 | Reviewer agents | A careful read of every change | They follow instructions, so text in the code could try to mislead them | A person reviews and owns every merge |
 
+## How this repository protects itself
+
+- `main` cannot be force-pushed or deleted (GitHub ruleset "main protection").
+- Release tags (`v*`) cannot be moved, changed or deleted (ruleset "release tags"), so a project that pins a tag always gets the code it reviewed.
+- Secret scanning with push protection, Dependabot alerts, and private vulnerability reporting are on.
+- CI validates the plugin, lints the shell scripts and runs the tests on every push and pull request.
+
 ## Plugin updates and pinning
 
 The starter kit's `.claude/settings.json` pins this marketplace to a release tag (`ref`). For the strongest protection, replace the tag with that release's full commit SHA: then an update to this repository cannot reach your project until you change the pin yourself.

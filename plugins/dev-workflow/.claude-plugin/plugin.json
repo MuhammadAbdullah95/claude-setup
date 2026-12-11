@@ -1,7 +1,7 @@
 {
   "name": "dev-workflow",
   "displayName": "Dev Workflow",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "One task, one branch, one pull request: reviewer agents, decision log, milestone planning, format and type-check hooks, and a starter kit for new projects.",
   "author": {
     "name": "Muhammad Abdullah"

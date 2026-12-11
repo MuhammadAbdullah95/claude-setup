@@ -1,3 +1,5 @@
+<img src="docs/assets/icon.svg" alt="" width="96" align="right">
+
 # claude-setup
 
 [![CI](https://github.com/MuhammadAbdullah95/claude-setup/actions/workflows/ci.yml/badge.svg)](https://github.com/MuhammadAbdullah95/claude-setup/actions/workflows/ci.yml)
@@ -6,6 +8,10 @@
 **A Claude Code setup for building real software with AI, responsibly.** Plans approved before code, small reviewed steps, two reviewer agents on every change, and guardrails enforced by hooks and permission rules wherever they can be.
 
 It comes from daily use on a production project with money, tax and multi-tenant data, made stack-neutral so it fits any new project.
+
+![The starter-kit guardrails blocking non-English text, a vague commit message, a secret file and a registry token, then accepting a proper commit. Real output from a test repository.](docs/assets/demo.gif)
+
+<sub>Real output, recorded from a test repository set up with the starter kit.</sub>
 
 ## What you get
 

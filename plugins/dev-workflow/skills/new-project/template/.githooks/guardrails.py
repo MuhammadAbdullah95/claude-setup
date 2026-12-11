@@ -155,12 +155,14 @@ def git(*args):
 def pre_commit():
     staged = git("diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z")
     problems = []
+    language_problem = False
     for name in filter(None, staged.decode("utf-8", "replace").split("\0")):
         if SECRET_PATH.search(name):
             problems.append(f"{name}: looks like a secret file; secrets must never be committed")
             continue
         if ENGLISH_ONLY and FORBIDDEN_SCRIPT.search(name):
             problems.append(f"{name}: file name contains non-English script")
+            language_problem = True
         if LOCALE_PATH.search(name):
             continue
         content = git("show", f":{name}")
@@ -172,12 +174,14 @@ def pre_commit():
         hit = first_violation(content.decode("utf-8", "replace"))
         if hit:
             problems.append(f"{name}:{hit[0]}: {hit[1]}")
+            language_problem = True
 
     if problems:
         print("Commit blocked by repository guardrails:", file=sys.stderr)
         for problem in problems:
             print(f"  - {problem}", file=sys.stderr)
-        print(RULE, file=sys.stderr)
+        if language_problem:
+            print(RULE, file=sys.stderr)
         return 1
     return 0
 

@@ -88,6 +88,7 @@ class GitHooksTest(TempDirTest):
         result = self.run_cmd(["git", "commit", "-q", "-m", "chore(repo): Add settings"], cwd=self.repo)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("secret", result.stderr)
+        self.assertNotIn("must be in English", result.stderr)
 
     def test_rejects_common_key_and_credential_files(self):
         self.commit("chore(repo): Start the project")

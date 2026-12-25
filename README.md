@@ -201,7 +201,7 @@ Yes. The agents and skills are stack-neutral. The hooks look for Prettier, Ruff,
 
 <br>
 
-Not with the starter kit. When every agent starts its own database container per test worker, a 16 GB laptop ends up with a dozen Postgres containers and freezes. The kit runs one shared PostgreSQL server in memory (`scripts/test-db`), gives each test worker its own database copied from a migrated template in about a second, and lets only one heavy job run at a time across all your projects (`scripts/heavy-run`). On one real project the same tests ran in 36 s instead of 59 s with 4 containers. Details in the kit's `docs/testing.md`.
+Not with the starter kit. When every agent starts its own database container per test worker, a 16 GB laptop ends up with a dozen Postgres containers and freezes. The kit runs one shared PostgreSQL server in memory (`scripts/test-db`), gives each test worker its own database copied from a migrated template in about a second, and lets only one heavy job run at a time across all your projects (`scripts/heavy-run`). On one real project the same tests ran in 36 s instead of 59 s with 4 containers. Details in the kit's `docs/testing.md`. The full story is in [My AI Agents Were Choking My Laptop](https://agenticabdullah.com/writing/harness-engineering-parallel-ai-agents).
 
 </details>
 

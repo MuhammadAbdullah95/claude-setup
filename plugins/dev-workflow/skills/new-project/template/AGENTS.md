@@ -54,6 +54,7 @@ Stack rule: follow the choice most teams make, unless it has a specific problem 
 - **Git:** commit or push only when the user allows it. Code reaches `main` only through one branch and pull request per task, after CI passes. Never force-push, never `--no-verify`, never rewrite shared history.
 - **Naming:** branches `<type>/<module>/<task>`; commit subjects and pull request titles `<type>(<module>): <description>`, up to 100 characters, the title ending with the task. Types: feat, fix, docs, refactor, test, chore, ci, build, perf, style, revert.
 - **Review and merge:** run both reviewer agents (`domain-reviewer`, `security-reviewer`) before each pull request and fix every finding. {{MERGE_RULE}}
+- **Testing and machine resources:** only the tests related to a change run locally, through `scripts/heavy-run` (one heavy job at a time across all your projects, at most 4 workers), on one shared test database server (`scripts/test-db`). Details in `.claude/rules/testing-resources.md` and `docs/testing.md`.
 - Destructive or irreversible actions need the user's confirmation first.
 
 ## 7. Context management
@@ -73,6 +74,7 @@ The full, dated decision log is in `docs/00-decision-log.md`.
 |---|---|
 | `docs/00-decision-log.md` | Every decision, dated |
 | `docs/milestones/` | Each milestone's approved task list |
+| `docs/testing.md` | The shared test database and how test runs share the machine |
 
 ## 9. Guardrails
 

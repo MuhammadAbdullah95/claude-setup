@@ -125,10 +125,16 @@ your-project/
 ├── REVIEW.md                  # blocker and should-fix checklist
 ├── .claude/
 │   ├── settings.json          # deny and ask rules, the language hook, the pinned plugin
-│   └── rules/tests.md         # loads only when test files change
+│   └── rules/
+│       ├── tests.md           # loads only when test files change
+│       └── testing-resources.md  # one heavy job at a time, shared test database
 ├── .githooks/                 # pre-commit and commit-msg, run by guardrails.py
+├── scripts/
+│   ├── heavy-run              # one heavy job at a time, low priority, 2-4 workers, stall warning
+│   └── test-db                # one shared in-memory PostgreSQL for every test run
 ├── docs/
 │   ├── 00-decision-log.md     # every decision, dated
+│   ├── testing.md             # per-worker databases for Vitest and pytest
 │   └── milestones/            # approved task lists
 ├── .env.example
 └── .gitignore
@@ -187,6 +193,15 @@ Full report: [`examples/bookstore/reviews/M1-3-review.md`](examples/bookstore/re
 <br>
 
 Yes. The agents and skills are stack-neutral. The hooks look for Prettier, Ruff, gofmt and a `check-types` script, and quietly do nothing when they are missing. Stack-specific recipes (adding an endpoint, a migration) go in your project's own `.claude/skills/`; the bookstore example shows how.
+
+</details>
+
+<details>
+<summary><b>I run several agents at once. Will they choke my laptop?</b></summary>
+
+<br>
+
+Not with the starter kit. When every agent starts its own database container per test worker, a 16 GB laptop ends up with a dozen Postgres containers and freezes. The kit runs one shared PostgreSQL server in memory (`scripts/test-db`), gives each test worker its own database copied from a migrated template in about a second, and lets only one heavy job run at a time across all your projects (`scripts/heavy-run`). On one real project the same tests ran in 36 s instead of 59 s with 4 containers. Details in the kit's `docs/testing.md`.
 
 </details>
 

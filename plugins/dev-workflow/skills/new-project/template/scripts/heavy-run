@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""heavy-run: run one heavy command at a time across all your projects, at low priority.
+
+Usage:
+  scripts/heavy-run [options] -- <command> [args...]
+
+  scripts/heavy-run -- pnpm vitest run src/orders
+  scripts/heavy-run --log "${TMPDIR:-/tmp}/run.log" --stall 600 -- sh -c 'pytest tests/orders -n "$TEST_WORKERS"'
+
+Heavy means test runs, Docker builds and starting local stacks. Every project and
+every agent of your user account shares one lock file (~/.cache/dev-workflow/heavy.lock),
+so a second heavy command waits for the first instead of fighting it for CPU and
+memory. The command inherits the lock, so it stays taken until the command and
+anything it leaves running have exited (Nx's daemon is turned off for this reason).
+Not for interactive commands: the command gets no terminal input.
+
+Options:
+  --log FILE     also write the command's output to FILE (yours, not a symlink)
+  --stall SECS   warn on stderr when the command prints nothing for SECS seconds
+  --wait SECS    give up if the lock is still taken after SECS seconds (exit 75)
+
+The command gets TEST_WORKERS in its environment: 4, or 2 when the machine is
+busy (HEAVY_RUN_WORKERS, a number from 1 to 64, overrides it). Your shell fills in "$TEST_WORKERS" before
+heavy-run starts, so read it in the test runner's config, or wrap the command in
+sh -c '...' as above. A heavy-run inside a heavy-run runs straight away.
+Standard library only.
+"""
+
+import argparse
+import fcntl
+import os
+import re
+import signal
+import stat
+import subprocess
+import sys
+import threading
+import time
+
+NICE = 10
+EXIT_LOCK_TIMEOUT = 75
+EXIT_UNSAFE_FILE = 77
+
+
+def lock_path():
+    custom = os.environ.get("HEAVY_RUN_LOCK")
+    if custom:
+        return custom
+    base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    return os.path.join(base, "dev-workflow", "heavy.lock")
+
+
+def open_private(path, flags):
+    """Open a regular file owned by this user, never through a symlink."""
+    try:
+        fd = os.open(path, flags | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    except OSError as error:
+        raise PermissionError(f"cannot open {path} safely: {error.strerror}") from error
+    info = os.fstat(fd)
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1:
+        os.close(fd)
+        raise PermissionError(f"{path} is not a regular file owned by you with a single link")
+    return fd
+
+
+def test_workers():
+    """HEAVY_RUN_WORKERS if valid, else 4, or 2 when the load is above 75% of the CPUs."""
+    override = os.environ.get("HEAVY_RUN_WORKERS", "")
+    if override.isdigit() and 1 <= int(override) <= 64:
+        return override
+    try:
+        busy = os.getloadavg()[0] > 0.75 * (os.cpu_count() or 1)
+    except OSError:
+        busy = False
+    return "2" if busy else "4"
+
+
+def acquire(path, wait):
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    fd = open_private(path, os.O_RDWR)
+    start = time.monotonic()
+    told = False
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            if not told:
+                os.lseek(fd, 0, os.SEEK_SET)
+                text = os.read(fd, 200).decode("utf-8", "replace").strip()
+                holder = re.sub(r"[^\x20-\x7e]", "?", text) or "another heavy command"
+                print(
+                    f"heavy-run: waiting for {holder} (`lsof {path}` shows every process holding it)",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                told = True
+            if wait is not None and time.monotonic() - start >= wait:
+                print("heavy-run: gave up waiting for the lock", file=sys.stderr)
+                sys.exit(EXIT_LOCK_TIMEOUT)
+            time.sleep(1)
+    os.ftruncate(fd, 0)
+    os.lseek(fd, 0, os.SEEK_SET)
+    os.write(fd, f"pid {os.getpid()} in {os.getcwd()}\n".encode())
+    return fd
+
+
+def held_lock():
+    """True when this process runs under a heavy-run that still holds the lock."""
+    value = os.environ.get("HEAVY_RUN_LOCK_FD", "")
+    if not value.isdigit():
+        return False
+    try:
+        mine = os.fstat(int(value))
+        lock = os.stat(lock_path())
+    except OSError:
+        return False
+    return (mine.st_dev, mine.st_ino) == (lock.st_dev, lock.st_ino)
+
+
+def release(fd):
+    os.ftruncate(fd, 0)
+    os.close(fd)
+
+
+def run(command, log_file, stall, lock_fd):
+    log = os.fdopen(open_private(log_file, os.O_WRONLY | os.O_APPEND), "ab") if log_file else None
+    env = dict(os.environ, TEST_WORKERS=test_workers(), PYTHONUNBUFFERED="1")
+    env.setdefault("NX_DAEMON", "false")
+    if lock_fd is not None:
+        env["HEAVY_RUN_LOCK_FD"] = str(lock_fd)
+    try:
+        proc = subprocess.Popen(
+            command,
+            env=env,
+            preexec_fn=lambda: os.nice(NICE),
+            # Own session and process group (works on Python 3.9, which macOS ships):
+            # Ctrl-C reaches the command once, through forward().
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            # The command holds the lock too, so it stays taken if heavy-run is killed.
+            pass_fds=(lock_fd,) if lock_fd is not None else (),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+    except FileNotFoundError:
+        if log:
+            log.close()
+        print(f"heavy-run: command not found: {command[0]}", file=sys.stderr)
+        return 127
+
+    def forward(signum, _frame):
+        # One signal to the command's whole group, so it can stop cleanly and
+        # drop its test databases.
+        try:
+            os.killpg(proc.pid, signum)
+        except ProcessLookupError:
+            pass
+
+    signal.signal(signal.SIGINT, forward)
+    signal.signal(signal.SIGTERM, forward)
+
+    last_output = [time.monotonic()]
+    done = threading.Event()
+
+    def watch():
+        warned_at = None
+        while not done.wait(min(5, stall)):
+            quiet = time.monotonic() - last_output[0]
+            if quiet >= stall and warned_at != last_output[0]:
+                print(
+                    f"heavy-run: no output for {int(quiet)} s; the command may be stuck "
+                    "(check for a lock wait or a live .env)",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                warned_at = last_output[0]
+
+    if stall:
+        threading.Thread(target=watch, daemon=True).start()
+
+    try:
+        for line in iter(proc.stdout.readline, b""):
+            last_output[0] = time.monotonic()
+            sys.stdout.buffer.write(line)
+            sys.stdout.flush()
+            if log:
+                log.write(line)
+                log.flush()
+        code = proc.wait()
+        return 128 - code if code < 0 else code
+    finally:
+        done.set()
+        if log:
+            log.close()
+
+
+def main(argv):
+    if "--" not in argv:
+        print(__doc__, file=sys.stderr)
+        return 64
+    split = argv.index("--")
+    parser = argparse.ArgumentParser(prog="heavy-run", add_help=True)
+    parser.add_argument("--log")
+    parser.add_argument("--stall", type=int, default=0)
+    parser.add_argument("--wait", type=int)
+    opts = parser.parse_args(argv[:split])
+    command = argv[split + 1 :]
+    if not command:
+        print("heavy-run: no command after --", file=sys.stderr)
+        return 64
+
+    nested = held_lock()
+    try:
+        lock_fd = None if nested else acquire(lock_path(), opts.wait)
+    except PermissionError as error:
+        print(f"heavy-run: {error}", file=sys.stderr)
+        return EXIT_UNSAFE_FILE
+    try:
+        return run(command, opts.log, opts.stall, lock_fd)
+    except PermissionError as error:
+        print(f"heavy-run: {error}", file=sys.stderr)
+        return EXIT_UNSAFE_FILE
+    finally:
+        if lock_fd is not None:
+            release(lock_fd)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

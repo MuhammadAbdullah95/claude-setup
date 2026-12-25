@@ -40,7 +40,8 @@ jobs:
         run: |
           shellcheck --external-sources --source-path=SCRIPTDIR plugins/dev-workflow/hooks/*.sh \
             plugins/dev-workflow/skills/new-project/template/.githooks/pre-commit \
-            plugins/dev-workflow/skills/new-project/template/.githooks/commit-msg
+            plugins/dev-workflow/skills/new-project/template/.githooks/commit-msg \
+            plugins/dev-workflow/skills/new-project/template/scripts/test-db
 
       - name: Check the JSON files
         run: |

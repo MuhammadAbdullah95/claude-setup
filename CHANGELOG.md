@@ -2,6 +2,16 @@
 
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-25
+
+### Added
+
+- Starter kit support for running several agents and projects on one machine:
+  - `scripts/heavy-run` holds one lock for heavy jobs (test runs, Docker builds, starting local stacks) shared by all your projects, runs them at low priority, sets `TEST_WORKERS` to 4 (2 when the machine is busy), and can write a log and warn when the output stops. The command inherits the lock, so it stays taken even if `heavy-run` is killed.
+  - `scripts/test-db` runs one shared PostgreSQL server in memory with fsync off, its port published on 127.0.0.1 and a random password kept in your cache folder. Each test worker gets its own database copied from a migrated template instead of its own container. `clean` drops only the named project's databases, and `stop` refuses while another run is connected.
+  - `.claude/rules/testing-resources.md` and `docs/testing.md`: only related tests locally, cleanup after runs, no live `.env` during tests, and setup recipes for Vitest and pytest (with a note for Jest).
+- `ship-task` checks for shared files before tasks run in parallel, runs tests through `heavy-run`, and merges each pull request as soon as it is green instead of stacking them.
+
 ## [0.2.1] - 2026-12-11
 
 ### Added

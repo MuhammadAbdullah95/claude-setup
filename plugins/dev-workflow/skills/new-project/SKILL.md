@@ -1,6 +1,6 @@
 ---
 name: new-project
-description: Set up a new or empty repository with the standard Claude Code project files - AGENTS.md and CLAUDE.md, REVIEW.md, .claude/settings.json guardrails, git hooks (English-only text, commit format, no secret files), test rules and a decision log. Use when the user starts a new project or asks to add this setup to an existing one.
+description: Set up a new or empty repository with the standard Claude Code project files - AGENTS.md and CLAUDE.md, REVIEW.md, .claude/settings.json guardrails, git hooks (English-only text, commit format, no secret files), test rules, a shared test database and a one-heavy-job-at-a-time runner, and a decision log. Use when the user starts a new project or asks to add this setup to an existing one.
 ---
 
 # Set up a new project
@@ -19,7 +19,8 @@ The files to copy are in the `template/` folder next to this file (this skill's 
 
 - Copy every file from `template/` into the project root, keeping the folders. Hidden files and folders (`.claude/`, `.githooks/`, `.gitignore`, `.env.example`) are included.
 - **Never overwrite.** If a file already exists, show the user the difference and merge only with their OK.
-- Make the git hooks executable: `chmod +x .githooks/pre-commit .githooks/commit-msg`.
+- Make the git hooks and scripts executable: `chmod +x .githooks/pre-commit .githooks/commit-msg scripts/heavy-run scripts/test-db`.
+- `scripts/test-db` and `docs/testing.md` are for projects with a PostgreSQL database. If the project has none, or the stack is not decided, keep them and say so in the report; remove them only with the user's OK.
 
 ## 3. Fill in
 

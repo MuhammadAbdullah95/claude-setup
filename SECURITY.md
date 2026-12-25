@@ -25,6 +25,7 @@ Be clear about the limits, so you add the right outer layers:
 | Bash deny and ask rules | Common force-push, `--no-verify`, `-n`, `git -c`, `sudo` and hooks-path commands | Other spellings of the same command | The sandbox; GitHub branch protection (no force push, required checks) |
 | Git hooks | Secret file **names**, English-only text, commit format | A key pasted inside a source file; machines where `core.hooksPath` was never set; `--no-verify` typed by a person | A content scanner: GitHub push protection or gitleaks in CI |
 | Reviewer agents | A careful read of every change | They follow instructions, so text in the code could try to mislead them | A person reviews and owns every merge |
+| Shared test database (`scripts/test-db`) | A random password and a port published on 127.0.0.1 only | Anything running as your user, including other containers you start, can reach it | Keep only fake test data in it; never point real settings at it |
 
 ## How this repository protects itself
 
